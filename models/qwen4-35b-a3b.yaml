@@ -1,0 +1,26 @@
+---
+model_id: qwen4-35b-a3b
+domain: open_router
+description: "Qwen4-35B-A3B is an open-weight multimodal model from Alibaba's Qwen team, built on the same architecture as Qwen4 Max. It is suited for coding, tool-driven agents, and long-running knowledge work, and..."
+categories:
+  - openrouter
+  - cloud
+urls:
+  - https://openrouter.ai/qwen/qwen4-35b-a3b
+config_entry_data:
+  api_key: !secret openrouter_api_key
+subentries_data:
+  - subentry_type: conversation
+    title: Mock Title
+    data:
+      model: qwen/qwen4-35b-a3b
+      llm_hass_api: assist
+  - subentry_type: ai_task_data
+    title: Mock Title
+    data:
+      model: qwen/qwen4-35b-a3b
+      llm_hass_api: assist
+rpm: 250
+cost:
+  input_tokens: 0.06
+  output_tokens: 0.36
