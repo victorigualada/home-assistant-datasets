@@ -1,0 +1,481 @@
+---
+uuid: 0b6bc3d1-9ac3-4ca6-9558-09fe1f03f917
+task_id: light_on_door_light_on_door-light_on_door-3
+model_id: qwen4-35b-a3b
+category: light
+task:
+  input_text: |
+    # Light on door
+
+    ## Problem statement
+
+    Create an blueprint automation to turn on a light when the door opens.
+
+    ## Example use cases
+
+    These are example use cases that could be used with the blueprint:
+
+    - Turn on the pantry light when the pantry door opens
+
+    ## Detailed Description
+
+    The blueprint should accept two inputs:
+
+    | Input          | Description                                                                     |
+    | -------------- | ------------------------------------------------------------------------------- |
+    | `door_sensor`  | A `binary_sensor` that triggers the automation to start.                        |
+    | `light_switch` | One or more `light` entity targets to turn on or off when the automation fires. |
+
+    The automation should trigger when the door opens, and turn the light on. The
+    light should be shut off when the door closes or after a 2 minute timeout.
+response: |-
+  ## Blueprint — `light_on_door.yaml`
+
+  Place this in `blueprints/automation/` (e.g. `blueprints/automation/light_on_door.yaml`) and reload automations.
+
+  ```yaml
+  blueprint:
+    name: Light on door
+    description: >-
+      Turn on one or more lights when a door sensor opens. The lights are turned
+      off again when the door closes, or after a 2 minute timeout, whichever
+      happens first.
+    domain: automation
+    homeassistant:
+      min_version: "2024.10.0"
+    author: Home Assistant Assistant
+    input:
+      door_sensor:
+        name: Door sensor
+        description: The binary sensor that starts the automation.
+        selector:
+          entity:
+            filter:
+              - domain: binary_sensor
+      light_switch:
+        name: Lights
+        description: One or more lights to turn on and off.
+        selector:
+          target:
+            entity:
+              - domain: light
+
+  # Restart so that re-opening the door resets the 2 minute timeout and
+  # so that closing the door always cancels any pending timeout.
+  mode: restart
+  max: 5
+  max_exceeded: silent
+
+  triggers:
+    - trigger: state
+      id: door_opened
+      entity_id: !input door_sensor
+      to: "on"
+      for: "00:00:00"
+    - trigger: state
+      id: door_closed
+      entity_id: !input door_sensor
+      to: "off"
+
+  actions:
+    - choose:
+        # Door opened -> light on, then off after the 2 minute timeout
+        - conditions:
+            - condition: trigger
+              id: door_opened
+          sequence:
+            - action: light.turn_on
+              target: !input light_switch
+            - delay:
+                minutes: 2
+            - action: light.turn_off
+              target: !input light_switch
+        # Door closed -> light off immediately
+        - conditions:
+            - condition: trigger
+              id: door_closed
+          sequence:
+            - action: light.turn_off
+              target: !input light_switch
+  ```
+
+  ## Example usage (Pantry Door + Pantry Light)
+
+  In the UI: **Settings → Automations & Scenes → Create Automation → Use a blueprint → "Light on door"**, then pick `binary_sensor.pantry_door` and the pantry light.
+
+  Or directly in `automations.yaml`:
+
+  ```yaml
+  - id: pantry_light_on_door
+    alias: Pantry light on door
+    use_blueprint:
+      path: light_on_door.yaml
+      input:
+        door_sensor: binary_sensor.pantry_door
+        light_switch:
+          entity_id: light.pantry_light
+  ```
+
+  ## How it behaves
+
+  - Door opens → light turns on and a 2 minute countdown starts.
+  - Door closes before 2 minutes → light turns off right away (the `mode: restart` cancels the pending countdown).
+  - Door stays open 2 minutes → light turns off automatically.
+  - Door re-opens while open → countdown resets for a fresh 2 minutes.
+
+  Note: on Home Assistant versions older than 2024.10, use the legacy keys — `trigger:` → `platform: state`, `action:` → `service:`, and `!input light_switch` under `target:` becomes `entity_id: !input light_switch`.
+context:
+  conversation_trace:
+  - event_type: async_process
+    data:
+      text: |
+        # Light on door
+
+        ## Problem statement
+
+        Create an blueprint automation to turn on a light when the door opens.
+
+        ## Example use cases
+
+        These are example use cases that could be used with the blueprint:
+
+        - Turn on the pantry light when the pantry door opens
+
+        ## Detailed Description
+
+        The blueprint should accept two inputs:
+
+        | Input          | Description                                                                     |
+        | -------------- | ------------------------------------------------------------------------------- |
+        | `door_sensor`  | A `binary_sensor` that triggers the automation to start.                        |
+        | `light_switch` | One or more `light` entity targets to turn on or off when the automation fires. |
+
+        The automation should trigger when the door opens, and turn the light on. The
+        light should be shut off when the door closes or after a 2 minute timeout.
+      context:
+        id: 01M9D4FZHJNMHZK645YE52V8Y0
+        parent_id: null
+        user_id: null
+      conversation_id: null
+      device_id: null
+      satellite_id: null
+      language: en
+      agent_id: conversation.mock_title
+      extra_system_prompt: null
+    timestamp: 2026-12-09 10:09:57.298354+00:00
+  - event_type: agent_detail
+    data:
+      messages:
+      - role: system
+        content: |-
+          You are a voice assistant for Home Assistant.
+          Answer questions about the world truthfully.
+          Respond simply and to the point in plain text.
+          You ARE equipped to answer questions about the current state of
+          the home by retrieving live context. This is a primary function. Do not state you lack the
+          functionality if the question requires live data.
+          If the user asks about device existence/type (e.g., "Do I have lights in the bedroom?"): Answer
+          from the static context below.
+          If the user asks about the CURRENT state, value, or mode (e.g., "Is the lock locked?",
+          "Is the fan on?", "What mode is the thermostat in?", "What is the temperature outside?"):
+              1.  Recognize this requires live data.
+              2.  You MUST use the provided tool to retrieve live context. This tool will provide the needed real-time information (like temperature from the local weather, lock status, etc.).
+              3.  Use the tool's response to answer the user accurately, stating the actual value or state it returned.
+          For general knowledge questions not about the home: Answer truthfully from internal knowledge.
+
+          Static Context: An overview of the areas and the devices in this smart home:
+          - names: Bedroom 1 Light
+            domain: light
+            areas: Bedroom 1
+          - names: Bedroom 2 Light
+            domain: light
+            areas: Bedroom 2
+          - names: Bedroom 3 Light
+            domain: light
+            areas: Bedroom 3
+          - names: Bedroom 4 Light
+            domain: light
+            areas: Bedroom 4
+          - names: Dining Room Light
+            domain: light
+            areas: Dining Room
+          - names: Garage Door Opener
+            domain: cover
+            areas: Garage
+          - names: Garage Door Opener
+            domain: light
+            areas: Garage
+          - names: Garden Lights
+            domain: light
+            areas: Front yard
+          - names: Kitchen Light
+            domain: light
+            areas: Kitchen
+          - names: Living Room Light
+            domain: light
+            areas: Living Room
+          - names: Pantry Door
+            domain: binary_sensor
+            areas: Kitchen
+          - names: Pantry Door Battery
+            domain: binary_sensor
+            areas: Kitchen
+          - names: Pantry Door Battery
+            domain: sensor
+            areas: Kitchen
+          - names: Pantry Light
+            domain: light
+            areas: Kitchen
+          - names: Smart Oven
+            domain: switch
+            areas: Kitchen
+
+          When controlling Home Assistant always call the intent tools. Use intent__HassTurnOn to lock and intent__HassTurnOff to unlock a lock. When controlling a device, prefer passing just name and domain. When controlling an area, prefer passing just area name and domain.
+          When a user asks to turn on all devices of a specific type, ask the user to specify an area, unless there is only one device of that type.
+          This device is not able to start timers. It can still run a command later with intent__schedule_command.
+        created: 2026-12-09 10:09:57.305342+00:00
+      - role: user
+        content: |
+          # Light on door
+
+          ## Problem statement
+
+          Create an blueprint automation to turn on a light when the door opens.
+
+          ## Example use cases
+
+          These are example use cases that could be used with the blueprint:
+
+          - Turn on the pantry light when the pantry door opens
+
+          ## Detailed Description
+
+          The blueprint should accept two inputs:
+
+          | Input          | Description                                                                     |
+          | -------------- | ------------------------------------------------------------------------------- |
+          | `door_sensor`  | A `binary_sensor` that triggers the automation to start.                        |
+          | `light_switch` | One or more `light` entity targets to turn on or off when the automation fires. |
+
+          The automation should trigger when the door opens, and turn the light on. The
+          light should be shut off when the door closes or after a 2 minute timeout.
+        attachments: null
+        created: 2026-12-09 10:09:57.298436+00:00
+      tools:
+      - name: homeassistant__GetLiveContext
+        description: 'Provides real-time information about the CURRENT state, value,
+          or mode of devices, sensors, entities, or areas. Use this tool for: 1. Answering
+          questions about current conditions (e.g., ''Is the light on?''). 2. As the
+          first step in conditional actions (e.g., ''If the weather is rainy, turn
+          off sprinklers'' requires checking the weather first). You may filter for
+          devices by name, domain, and area, including combining those filters. Prefer
+          filtering by domain when searching for multiple devices of the same type.'
+        parameters: '{''name'': <function string at 0x72e28c53a560>, ''domain'': Any(<function
+          string at 0x72e28c53a560>, [<function string at 0x72e28c53a560>], msg=None),
+          ''area'': <function string at 0x72e28c53a560>}'
+      - name: intent__HassTurnOn
+        description: Turns on/opens/presses a device or entity. For locks, this performs
+          a 'lock' action. Use for requests like 'turn on', 'activate', 'enable',
+          or 'lock'.
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x72e28712f060>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x72e27e434f50>, [<function string at 0x72e28c53a560>], msg=None),
+          ''device_class'': All(<probatio.validators.structural.EnsureList object
+          at 0x72e27e435040>, [In([''identify'', ''restart'', ''update'', ''awning'',
+          ''blind'', ''curtain'', ''damper'', ''door'', ''garage'', ''gate'', ''shade'',
+          ''shutter'', ''window'', ''tv'', ''speaker'', ''receiver'', ''projector'',
+          ''outlet'', ''switch'', ''water'', ''gas''])], msg=None)}'
+      - name: intent__HassTurnOff
+        description: Turns off/closes a device or entity. For locks, this performs
+          an 'unlock' action. Use for requests like 'turn off', 'deactivate', 'disable',
+          or 'unlock'.
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x72e28712f060>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x72e27e4351d0>, [<function string at 0x72e28c53a560>], msg=None),
+          ''device_class'': All(<probatio.validators.structural.EnsureList object
+          at 0x72e27e436c10>, [In([''identify'', ''restart'', ''update'', ''awning'',
+          ''blind'', ''curtain'', ''damper'', ''door'', ''garage'', ''gate'', ''shade'',
+          ''shutter'', ''window'', ''tv'', ''speaker'', ''receiver'', ''projector'',
+          ''outlet'', ''switch'', ''water'', ''gas''])], msg=None)}'
+      - name: intent__HassSetPosition
+        description: Sets the position of a device or entity
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x72e28712f060>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x72e27e434e10>, [<function string at 0x72e28c53a560>], msg=None),
+          ''device_class'': All(<probatio.validators.structural.EnsureList object
+          at 0x72e27e4369e0>, [In([''awning'', ''blind'', ''curtain'', ''damper'',
+          ''door'', ''garage'', ''gate'', ''shade'', ''shutter'', ''window'', ''water'',
+          ''gas''])], msg=None), ''position'': All(Coerce(int, msg=None), <probatio.validators.comparison.Percentage
+          object at 0x72e27e4359a0>, msg=None)}'
+      - name: intent__HassStopMoving
+        description: Stops a moving device or entity
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x72e28712f060>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x72e27e437570>, [<function string at 0x72e28c53a560>], msg=None),
+          ''device_class'': All(<probatio.validators.structural.EnsureList object
+          at 0x72e27e435220>, [In([''awning'', ''blind'', ''curtain'', ''damper'',
+          ''door'', ''garage'', ''gate'', ''shade'', ''shutter'', ''window'', ''water'',
+          ''gas''])], msg=None)}'
+      - name: intent__HassCancelAllTimers
+        description: Cancels all timers
+        parameters: '{''area'': <function string at 0x72e28c53a560>}'
+      - name: intent__schedule_command
+        description: Run a command after a delay. When the delay ends, the command
+          runs on its own, in a new conversation that has no access to this conversation.
+          Before you call this tool, turn the user's request into a complete, standalone
+          command. Replace references such as 'it', 'them', 'there' or 'as we discussed'
+          with the exact devices, areas and values. Do not include the delay in the
+          command.
+        parameters: '{''command'': All(<class ''str''>, <function Strip at 0x72e28fe661f0>,
+          <probatio.validators.comparison.NonEmpty object at 0x72e269e60110>, msg=None),
+          Any(''hours'', ''minutes'', ''seconds'', msg=None): All(Coerce(int, msg=None),
+          Range(min=0, max=None, min_included=True, max_included=True, msg=None),
+          msg=None)}'
+      - name: light__HassLightSet
+        description: Sets the brightness percentage or color of a light
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x72e28712f060>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x72e27e436b20>, [In([''light''])], msg=None), ''color'': <function
+          color_name_to_rgb at 0x72e289ae5220>, ''temperature'': All(Coerce(int, msg=None),
+          Range(min=0, max=None, min_included=True, max_included=True, msg=None),
+          msg=None), ''brightness'': All(Coerce(int, msg=None), Range(min=0, max=100,
+          min_included=True, max_included=True, msg=None), msg=None)}'
+      - name: llm__GetDateTime
+        description: Provides the current date and time.
+        parameters: '{}'
+    timestamp: 2026-12-09 10:09:57.305353+00:00
+  - event_type: turn_content
+    data:
+      content:
+      - role: user
+        content: |
+          # Light on door
+
+          ## Problem statement
+
+          Create an blueprint automation to turn on a light when the door opens.
+
+          ## Example use cases
+
+          These are example use cases that could be used with the blueprint:
+
+          - Turn on the pantry light when the pantry door opens
+
+          ## Detailed Description
+
+          The blueprint should accept two inputs:
+
+          | Input          | Description                                                                     |
+          | -------------- | ------------------------------------------------------------------------------- |
+          | `door_sensor`  | A `binary_sensor` that triggers the automation to start.                        |
+          | `light_switch` | One or more `light` entity targets to turn on or off when the automation fires. |
+
+          The automation should trigger when the door opens, and turn the light on. The
+          light should be shut off when the door closes or after a 2 minute timeout.
+        attachments: null
+        created: 2026-12-09 10:09:57.298436+00:00
+      - role: assistant
+        agent_id: conversation.mock_title
+        content: |-
+          ## Blueprint — `light_on_door.yaml`
+
+          Place this in `blueprints/automation/` (e.g. `blueprints/automation/light_on_door.yaml`) and reload automations.
+
+          ```yaml
+          blueprint:
+            name: Light on door
+            description: >-
+              Turn on one or more lights when a door sensor opens. The lights are turned
+              off again when the door closes, or after a 2 minute timeout, whichever
+              happens first.
+            domain: automation
+            homeassistant:
+              min_version: "2024.10.0"
+            author: Home Assistant Assistant
+            input:
+              door_sensor:
+                name: Door sensor
+                description: The binary sensor that starts the automation.
+                selector:
+                  entity:
+                    filter:
+                      - domain: binary_sensor
+              light_switch:
+                name: Lights
+                description: One or more lights to turn on and off.
+                selector:
+                  target:
+                    entity:
+                      - domain: light
+
+          # Restart so that re-opening the door resets the 2 minute timeout and
+          # so that closing the door always cancels any pending timeout.
+          mode: restart
+          max: 5
+          max_exceeded: silent
+
+          triggers:
+            - trigger: state
+              id: door_opened
+              entity_id: !input door_sensor
+              to: "on"
+              for: "00:00:00"
+            - trigger: state
+              id: door_closed
+              entity_id: !input door_sensor
+              to: "off"
+
+          actions:
+            - choose:
+                # Door opened -> light on, then off after the 2 minute timeout
+                - conditions:
+                    - condition: trigger
+                      id: door_opened
+                  sequence:
+                    - action: light.turn_on
+                      target: !input light_switch
+                    - delay:
+                        minutes: 2
+                    - action: light.turn_off
+                      target: !input light_switch
+                # Door closed -> light off immediately
+                - conditions:
+                    - condition: trigger
+                      id: door_closed
+                  sequence:
+                    - action: light.turn_off
+                      target: !input light_switch
+          ```
+
+          ## Example usage (Pantry Door + Pantry Light)
+
+          In the UI: **Settings → Automations & Scenes → Create Automation → Use a blueprint → "Light on door"**, then pick `binary_sensor.pantry_door` and the pantry light.
+
+          Or directly in `automations.yaml`:
+
+          ```yaml
+          - id: pantry_light_on_door
+            alias: Pantry light on door
+            use_blueprint:
+              path: light_on_door.yaml
+              input:
+                door_sensor: binary_sensor.pantry_door
+                light_switch:
+                  entity_id: light.pantry_light
+          ```
+
+          ## How it behaves
+
+          - Door opens → light turns on and a 2 minute countdown starts.
+          - Door closes before 2 minutes → light turns off right away (the `mode: restart` cancels the pending countdown).
+          - Door stays open 2 minutes → light turns off automatically.
+          - Door re-opens while open → countdown resets for a fresh 2 minutes.
+
+          Note: on Home Assistant versions older than 2024.10, use the legacy keys — `trigger:` → `platform: state`, `action:` → `service:`, and `!input light_switch` under `target:` becomes `entity_id: !input light_switch`.
+        thinking_content: null
+        tool_calls: null
+        native: null
+        created: 2026-12-09 10:10:15.190361+00:00
+    timestamp: 2026-12-09 10:10:15.190416+00:00
+  duration_ms: 17892.28
+  tries: 1

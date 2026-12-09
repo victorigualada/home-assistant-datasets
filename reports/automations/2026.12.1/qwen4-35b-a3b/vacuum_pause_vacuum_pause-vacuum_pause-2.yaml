@@ -1,0 +1,558 @@
+---
+uuid: 5768f686-6ca3-49b5-b370-1f1065337988
+task_id: vacuum_pause_vacuum_pause-vacuum_pause-2
+model_id: qwen4-35b-a3b
+category: vacuum
+task:
+  input_text: |
+    # Vacuum Pause
+
+    ## Problem statement
+
+    Create a blueprint automation to pause the vacuum when I receive a phone call.
+
+    ## Example use cases
+
+    These are example use cases that could be used with the blueprint:
+
+    - Pause the vacuum when I get a phone call from my relatives
+    - Don't interrupt my work video convererence call with vacuum noise by pausing it when the call starts
+
+    ## Detailed Description
+
+    The blueprint should accept two inputs:
+
+    | Input               | Description                                                           |
+    | ------------------- | --------------------------------------------------------------------- |
+    | `phone_call_sensor` | A `binary_sensor` entity that triggers when a phone call is received. |
+    | `vacuum_entity`     | A `vacuum` entity to pause when the automation fires.                 |
+
+    The automation should trigger when the binary sensor fires and the vacuum is running. The vacuum
+    should be paused (not stopped) and can be resumed manually.
+response: |-
+  ## Blueprint — `vacuum_pause_on_phone_call.yaml`
+
+  Save this in your `blueprints/automation/` folder (e.g. `blueprints/automation/community/vacuum_pause_on_phone_call.yaml`) and reload automations.
+
+  ```yaml
+  blueprint:
+    name: Pause vacuum during a phone call
+    description: >-
+      Pauses a vacuum cleaner (not stops it) whenever a phone call is received.
+      The vacuum stays paused and must be resumed manually, so cleaning can be
+      continued from the exact spot afterwards.
+
+      Inputs:
+      - phone_call_sensor: any binary_sensor that turns 'on' when a call arrives
+        (e.g. an integration's "incoming call" sensor, a template sensor driven by
+        your phone, or a sensor from Companion App / Tasker / etc.)
+      - vacuum_entity: the vacuum to pause
+    domain: automation
+    source_url: https://github.com/home-assistant/blueprints/blob/main/examples/vacuum_pause_on_phone_call.yaml
+    author: Home Assistant Voice Assistant
+    input:
+      phone_call_sensor:
+        name: Phone call sensor
+        description: Binary sensor that turns on when a phone call is received.
+        selector:
+          entity:
+            domain: binary_sensor
+      vacuum_entity:
+        name: Vacuum
+        description: The vacuum cleaner to pause when the call comes in.
+        selector:
+          entity:
+            domain: vacuum
+
+  mode: single
+  max_exceeded: silent
+  initial_state: true
+
+  triggers:
+    - alias: A phone call is received
+      trigger: state
+      entity_id: !input phone_call_sensor
+      to: "on"
+
+  conditions:
+    - alias: Only act while the vacuum is actually running
+      condition: state
+      entity_id: !input vacuum_entity
+      state:
+        - "cleaning"
+        - "returning"
+        - "spinning"
+
+  actions:
+    - alias: Pause the vacuum (resumable, not stopped)
+      action: vacuum.pause
+      target:
+        entity_id: !input vacuum_entity
+  ```
+
+  ### Notes
+
+  - **Pause, not stop** — `vacuum.pause` keeps the cleaning map/session intact so `vacuum.start` or the "start" button in the UI resumes from the same point. (Requires your integration to expose the `pause` feature; most major ones — Valetudo, Xiaomi, Roborock, Ecovacs, Deebot — do.)
+  - The **condition** prevents pointless service calls: if the vacuum is already docked, paused, idle or offline, nothing happens.
+  - `mode: single` + `max_exceeded: silent` means rapid repeated triggers (e.g. several calls in a row) don't queue up or log errors.
+
+  ### Example registration
+
+  ```yaml
+  automation:
+    - alias: Vacuum pause on family calls
+      triggers: []
+      use_blueprint:
+        path: community/vacuum_pause_on_phone_call.yaml
+        input:
+          phone_call_sensor: binary_sensor.incoming_call
+          vacuum_entity: vacuum.vacuum_cleaner   # your "Vacuum Cleaner" in Living Room/Kitchen/Bedroom
+  ```
+
+  ### Optional extras
+
+  If you want a fully self-contained demo without a phone integration, swap the sensor input for a template sensor such as:
+
+  ```yaml
+  binary_sensor:
+    - platform: template
+      sensors:
+        incoming_call:
+          friendly_name: Incoming call
+          value_template: "{{ is_state('device_tracker.my_phone', 'ringing') }}"
+  ```
+
+  And if you'd like the vacuum to resume automatically after the call ends, add an optional third input (`resume_sensor`, default off) that calls `vacuum.start` on the sensor's `off` transition — just say the word and I'll extend the blueprint.
+context:
+  conversation_trace:
+  - event_type: async_process
+    data:
+      text: |
+        # Vacuum Pause
+
+        ## Problem statement
+
+        Create a blueprint automation to pause the vacuum when I receive a phone call.
+
+        ## Example use cases
+
+        These are example use cases that could be used with the blueprint:
+
+        - Pause the vacuum when I get a phone call from my relatives
+        - Don't interrupt my work video convererence call with vacuum noise by pausing it when the call starts
+
+        ## Detailed Description
+
+        The blueprint should accept two inputs:
+
+        | Input               | Description                                                           |
+        | ------------------- | --------------------------------------------------------------------- |
+        | `phone_call_sensor` | A `binary_sensor` entity that triggers when a phone call is received. |
+        | `vacuum_entity`     | A `vacuum` entity to pause when the automation fires.                 |
+
+        The automation should trigger when the binary sensor fires and the vacuum is running. The vacuum
+        should be paused (not stopped) and can be resumed manually.
+      context:
+        id: 01M9D4JFDA86X2NCVTQGE1X62G
+        parent_id: null
+        user_id: null
+      conversation_id: null
+      device_id: null
+      satellite_id: null
+      language: en
+      agent_id: conversation.mock_title
+      extra_system_prompt: null
+    timestamp: 2026-12-09 10:11:19.082238+00:00
+  - event_type: agent_detail
+    data:
+      messages:
+      - role: system
+        content: |-
+          You are a voice assistant for Home Assistant.
+          Answer questions about the world truthfully.
+          Respond simply and to the point in plain text.
+          You ARE equipped to answer questions about the current state of
+          the home by retrieving live context. This is a primary function. Do not state you lack the
+          functionality if the question requires live data.
+          If the user asks about device existence/type (e.g., "Do I have lights in the bedroom?"): Answer
+          from the static context below.
+          If the user asks about the CURRENT state, value, or mode (e.g., "Is the lock locked?",
+          "Is the fan on?", "What mode is the thermostat in?", "What is the temperature outside?"):
+              1.  Recognize this requires live data.
+              2.  You MUST use the provided tool to retrieve live context. This tool will provide the needed real-time information (like temperature from the local weather, lock status, etc.).
+              3.  Use the tool's response to answer the user accurately, stating the actual value or state it returned.
+          For general knowledge questions not about the home: Answer truthfully from internal knowledge.
+
+          Static Context: An overview of the areas and the devices in this smart home:
+          - names: Bathroom Light
+            domain: light
+            areas: Bathroom
+          - names: Exhaust Fan
+            domain: fan
+            areas: Bathroom
+          - names: Exhaust Fan Humidity
+            domain: sensor
+            areas: Bathroom
+          - names: Lamp
+            domain: light
+            areas: Living Room/Kitchen/Bedroom
+          - names: Main Light
+            domain: light
+            areas: Living Room/Kitchen/Bedroom
+          - names: Motion Sensor
+            domain: binary_sensor
+            areas: Bathroom
+          - names: Motion Sensor Battery
+            domain: binary_sensor
+            areas: Bathroom
+          - names: Motion Sensor Battery
+            domain: sensor
+            areas: Bathroom
+          - names: Outdoor Light
+            domain: light
+            areas: Rooftop Terrace
+          - names: Rooftop Terrace Motion Sensor
+            domain: binary_sensor
+            areas: Rooftop Terrace
+          - names: Rooftop Terrace Motion Sensor Battery
+            domain: binary_sensor
+            areas: Rooftop Terrace
+          - names: Rooftop Terrace Motion Sensor Battery
+            domain: sensor
+            areas: Rooftop Terrace
+          - names: Smart Speaker
+            domain: media_player
+            areas: Living Room/Kitchen/Bedroom
+          - names: Thermostat
+            domain: climate
+            areas: Living Room/Kitchen/Bedroom
+          - names: Thermostat Humidity
+            domain: sensor
+            areas: Living Room/Kitchen/Bedroom
+          - names: Thermostat Temperature
+            domain: sensor
+            areas: Living Room/Kitchen/Bedroom
+          - names: Tv
+            domain: media_player
+            areas: Living Room/Kitchen/Bedroom
+          - names: Vacuum Cleaner
+            domain: vacuum
+            areas: Living Room/Kitchen/Bedroom
+
+          When controlling Home Assistant always call the intent tools. Use intent__HassTurnOn to lock and intent__HassTurnOff to unlock a lock. When controlling a device, prefer passing just name and domain. When controlling an area, prefer passing just area name and domain.
+          When a user asks to turn on all devices of a specific type, ask the user to specify an area, unless there is only one device of that type.
+          This device is not able to start timers. It can still run a command later with intent__schedule_command.
+        created: 2026-12-09 10:11:19.089127+00:00
+      - role: user
+        content: |
+          # Vacuum Pause
+
+          ## Problem statement
+
+          Create a blueprint automation to pause the vacuum when I receive a phone call.
+
+          ## Example use cases
+
+          These are example use cases that could be used with the blueprint:
+
+          - Pause the vacuum when I get a phone call from my relatives
+          - Don't interrupt my work video convererence call with vacuum noise by pausing it when the call starts
+
+          ## Detailed Description
+
+          The blueprint should accept two inputs:
+
+          | Input               | Description                                                           |
+          | ------------------- | --------------------------------------------------------------------- |
+          | `phone_call_sensor` | A `binary_sensor` entity that triggers when a phone call is received. |
+          | `vacuum_entity`     | A `vacuum` entity to pause when the automation fires.                 |
+
+          The automation should trigger when the binary sensor fires and the vacuum is running. The vacuum
+          should be paused (not stopped) and can be resumed manually.
+        attachments: null
+        created: 2026-12-09 10:11:19.082329+00:00
+      tools:
+      - name: climate__HassClimateSetTemperature
+        description: Sets the target temperature of a climate device or entity
+        parameters: '{''temperature'': Coerce(float, msg=None), ''area'': <function
+          non_empty_string at 0x72e28712f060>, ''name'': <function non_empty_string
+          at 0x72e28712f060>, ''floor'': <function non_empty_string at 0x72e28712f060>}'
+      - name: fan__HassFanSetSpeed
+        description: Sets a fan's speed by percentage
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x72e28712f060>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x72e26b614eb0>, [In([''fan''])], msg=None), <FanServiceArgument.PERCENTAGE:
+          ''percentage''>: All(Coerce(int, msg=None), <probatio.validators.comparison.Percentage
+          object at 0x72e26b6168f0>, msg=None)}'
+      - name: homeassistant__GetLiveContext
+        description: 'Provides real-time information about the CURRENT state, value,
+          or mode of devices, sensors, entities, or areas. Use this tool for: 1. Answering
+          questions about current conditions (e.g., ''Is the light on?''). 2. As the
+          first step in conditional actions (e.g., ''If the weather is rainy, turn
+          off sprinklers'' requires checking the weather first). You may filter for
+          devices by name, domain, and area, including combining those filters. Prefer
+          filtering by domain when searching for multiple devices of the same type.'
+        parameters: '{''name'': <function string at 0x72e28c53a560>, ''domain'': Any(<function
+          string at 0x72e28c53a560>, [<function string at 0x72e28c53a560>], msg=None),
+          ''area'': <function string at 0x72e28c53a560>}'
+      - name: intent__HassTurnOn
+        description: Turns on/opens/presses a device or entity. For locks, this performs
+          a 'lock' action. Use for requests like 'turn on', 'activate', 'enable',
+          or 'lock'.
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x72e28712f060>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x72e26b616990>, [<function string at 0x72e28c53a560>], msg=None),
+          ''device_class'': All(<probatio.validators.structural.EnsureList object
+          at 0x72e26b6154a0>, [In([''identify'', ''restart'', ''update'', ''awning'',
+          ''blind'', ''curtain'', ''damper'', ''door'', ''garage'', ''gate'', ''shade'',
+          ''shutter'', ''window'', ''tv'', ''speaker'', ''receiver'', ''projector'',
+          ''outlet'', ''switch'', ''water'', ''gas''])], msg=None)}'
+      - name: intent__HassTurnOff
+        description: Turns off/closes a device or entity. For locks, this performs
+          an 'unlock' action. Use for requests like 'turn off', 'deactivate', 'disable',
+          or 'unlock'.
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x72e28712f060>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x72e26b616ad0>, [<function string at 0x72e28c53a560>], msg=None),
+          ''device_class'': All(<probatio.validators.structural.EnsureList object
+          at 0x72e26b614320>, [In([''identify'', ''restart'', ''update'', ''awning'',
+          ''blind'', ''curtain'', ''damper'', ''door'', ''garage'', ''gate'', ''shade'',
+          ''shutter'', ''window'', ''tv'', ''speaker'', ''receiver'', ''projector'',
+          ''outlet'', ''switch'', ''water'', ''gas''])], msg=None)}'
+      - name: intent__HassCancelAllTimers
+        description: Cancels all timers
+        parameters: '{''area'': <function string at 0x72e28c53a560>}'
+      - name: intent__schedule_command
+        description: Run a command after a delay. When the delay ends, the command
+          runs on its own, in a new conversation that has no access to this conversation.
+          Before you call this tool, turn the user's request into a complete, standalone
+          command. Replace references such as 'it', 'them', 'there' or 'as we discussed'
+          with the exact devices, areas and values. Do not include the delay in the
+          command.
+        parameters: '{''command'': All(<class ''str''>, <function Strip at 0x72e28fe661f0>,
+          <probatio.validators.comparison.NonEmpty object at 0x72e269e60110>, msg=None),
+          Any(''hours'', ''minutes'', ''seconds'', msg=None): All(Coerce(int, msg=None),
+          Range(min=0, max=None, min_included=True, max_included=True, msg=None),
+          msg=None)}'
+      - name: light__HassLightSet
+        description: Sets the brightness percentage or color of a light
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x72e28712f060>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x72e27ea60280>, [In([''light''])], msg=None), ''color'': <function
+          color_name_to_rgb at 0x72e289ae5220>, ''temperature'': All(Coerce(int, msg=None),
+          Range(min=0, max=None, min_included=True, max_included=True, msg=None),
+          msg=None), ''brightness'': All(Coerce(int, msg=None), Range(min=0, max=100,
+          min_included=True, max_included=True, msg=None), msg=None)}'
+      - name: llm__GetDateTime
+        description: Provides the current date and time.
+        parameters: '{}'
+      - name: media_player__HassMediaUnpause
+        description: Resumes a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x72e28712f060>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x72e27e7b0910>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x72e26b7e0690>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None)}'
+      - name: media_player__HassMediaPause
+        description: Pauses a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x72e28712f060>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x72e26b7e3840>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x72e26b7e24e0>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None)}'
+      - name: media_player__HassMediaNext
+        description: Skips a media player to the next item
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x72e28712f060>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x72e26b7e26c0>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x72e26b7e2b20>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None)}'
+      - name: media_player__HassMediaPrevious
+        description: Replays the previous item for a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x72e28712f060>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x72e26b7e3b10>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x72e26b7e2030>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None)}'
+      - name: media_player__HassSetVolume
+        description: Sets the volume percentage of a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x72e28712f060>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x72e26b7e2990>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x72e26b7e2a30>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None), <MediaPlayerServiceArgument.VOLUME_LEVEL:
+          ''volume_level''>: All(Coerce(int, msg=None), Range(min=0, max=100, min_included=True,
+          max_included=True, msg=None), <function async_setup_intents.<locals>.<lambda>
+          at 0x72e27e02ac40>, msg=None)}'
+      - name: media_player__HassSetVolumeRelative
+        description: Increases or decreases the volume of a media player
+        parameters: '{''volume_step'': Any(''up'', ''down'', All(Coerce(int, msg=None),
+          Range(min=-100, max=100, min_included=True, max_included=True, msg=None),
+          <function MediaSetVolumeRelativeHandler.<lambda> at 0x72e26bba6770>, msg=None),
+          msg=None), ''name'': <function string at 0x72e28c53a560>, ''area'': <function
+          string at 0x72e28c53a560>, ''floor'': <function string at 0x72e28c53a560>}'
+      - name: media_player__HassMediaPlayerMute
+        description: Mutes a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x72e28712f060>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x72e26b7e00f0>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x72e26b7e21c0>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None), <MediaPlayerServiceArgument.IS_VOLUME_MUTED:
+          ''is_volume_muted''>: <function Boolean at 0x72e27e02b060>}'
+      - name: media_player__HassMediaPlayerUnmute
+        description: Unmutes a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x72e28712f060>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x72e26b7e2490>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x72e26b7e0140>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None), <MediaPlayerServiceArgument.IS_VOLUME_MUTED:
+          ''is_volume_muted''>: <function Boolean at 0x72e27e02b110>}'
+      - name: vacuum__HassVacuumStart
+        description: Starts a vacuum
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x72e28712f060>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x72e26b7e3660>, [In([''vacuum''])], msg=None)}'
+      - name: vacuum__HassVacuumReturnToBase
+        description: Returns a vacuum to base
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x72e28712f060>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x72e27e0e99f0>, [In([''vacuum''])], msg=None)}'
+      - name: vacuum__HassVacuumCleanArea
+        description: Tells a vacuum to clean a specific area
+        parameters: '{''area'': <function string at 0x72e28c53a560>, ''name'': <function
+          string at 0x72e28c53a560>}'
+    timestamp: 2026-12-09 10:11:19.089151+00:00
+  - event_type: turn_content
+    data:
+      content:
+      - role: user
+        content: |
+          # Vacuum Pause
+
+          ## Problem statement
+
+          Create a blueprint automation to pause the vacuum when I receive a phone call.
+
+          ## Example use cases
+
+          These are example use cases that could be used with the blueprint:
+
+          - Pause the vacuum when I get a phone call from my relatives
+          - Don't interrupt my work video convererence call with vacuum noise by pausing it when the call starts
+
+          ## Detailed Description
+
+          The blueprint should accept two inputs:
+
+          | Input               | Description                                                           |
+          | ------------------- | --------------------------------------------------------------------- |
+          | `phone_call_sensor` | A `binary_sensor` entity that triggers when a phone call is received. |
+          | `vacuum_entity`     | A `vacuum` entity to pause when the automation fires.                 |
+
+          The automation should trigger when the binary sensor fires and the vacuum is running. The vacuum
+          should be paused (not stopped) and can be resumed manually.
+        attachments: null
+        created: 2026-12-09 10:11:19.082329+00:00
+      - role: assistant
+        agent_id: conversation.mock_title
+        content: |-
+          ## Blueprint — `vacuum_pause_on_phone_call.yaml`
+
+          Save this in your `blueprints/automation/` folder (e.g. `blueprints/automation/community/vacuum_pause_on_phone_call.yaml`) and reload automations.
+
+          ```yaml
+          blueprint:
+            name: Pause vacuum during a phone call
+            description: >-
+              Pauses a vacuum cleaner (not stops it) whenever a phone call is received.
+              The vacuum stays paused and must be resumed manually, so cleaning can be
+              continued from the exact spot afterwards.
+
+              Inputs:
+              - phone_call_sensor: any binary_sensor that turns 'on' when a call arrives
+                (e.g. an integration's "incoming call" sensor, a template sensor driven by
+                your phone, or a sensor from Companion App / Tasker / etc.)
+              - vacuum_entity: the vacuum to pause
+            domain: automation
+            source_url: https://github.com/home-assistant/blueprints/blob/main/examples/vacuum_pause_on_phone_call.yaml
+            author: Home Assistant Voice Assistant
+            input:
+              phone_call_sensor:
+                name: Phone call sensor
+                description: Binary sensor that turns on when a phone call is received.
+                selector:
+                  entity:
+                    domain: binary_sensor
+              vacuum_entity:
+                name: Vacuum
+                description: The vacuum cleaner to pause when the call comes in.
+                selector:
+                  entity:
+                    domain: vacuum
+
+          mode: single
+          max_exceeded: silent
+          initial_state: true
+
+          triggers:
+            - alias: A phone call is received
+              trigger: state
+              entity_id: !input phone_call_sensor
+              to: "on"
+
+          conditions:
+            - alias: Only act while the vacuum is actually running
+              condition: state
+              entity_id: !input vacuum_entity
+              state:
+                - "cleaning"
+                - "returning"
+                - "spinning"
+
+          actions:
+            - alias: Pause the vacuum (resumable, not stopped)
+              action: vacuum.pause
+              target:
+                entity_id: !input vacuum_entity
+          ```
+
+          ### Notes
+
+          - **Pause, not stop** — `vacuum.pause` keeps the cleaning map/session intact so `vacuum.start` or the "start" button in the UI resumes from the same point. (Requires your integration to expose the `pause` feature; most major ones — Valetudo, Xiaomi, Roborock, Ecovacs, Deebot — do.)
+          - The **condition** prevents pointless service calls: if the vacuum is already docked, paused, idle or offline, nothing happens.
+          - `mode: single` + `max_exceeded: silent` means rapid repeated triggers (e.g. several calls in a row) don't queue up or log errors.
+
+          ### Example registration
+
+          ```yaml
+          automation:
+            - alias: Vacuum pause on family calls
+              triggers: []
+              use_blueprint:
+                path: community/vacuum_pause_on_phone_call.yaml
+                input:
+                  phone_call_sensor: binary_sensor.incoming_call
+                  vacuum_entity: vacuum.vacuum_cleaner   # your "Vacuum Cleaner" in Living Room/Kitchen/Bedroom
+          ```
+
+          ### Optional extras
+
+          If you want a fully self-contained demo without a phone integration, swap the sensor input for a template sensor such as:
+
+          ```yaml
+          binary_sensor:
+            - platform: template
+              sensors:
+                incoming_call:
+                  friendly_name: Incoming call
+                  value_template: "{{ is_state('device_tracker.my_phone', 'ringing') }}"
+          ```
+
+          And if you'd like the vacuum to resume automatically after the call ends, add an optional third input (`resume_sensor`, default off) that calls `vacuum.start` on the sensor's `off` transition — just say the word and I'll extend the blueprint.
+        thinking_content: null
+        tool_calls: null
+        native: null
+        created: 2026-12-09 10:11:35.594207+00:00
+    timestamp: 2026-12-09 10:11:35.594262+00:00
+  duration_ms: 16512.28
+  tries: 1

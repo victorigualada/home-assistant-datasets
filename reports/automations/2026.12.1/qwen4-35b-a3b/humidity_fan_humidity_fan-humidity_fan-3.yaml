@@ -1,0 +1,580 @@
+---
+uuid: 4a2681e9-cd44-46c2-b84a-2cade692fea8
+task_id: humidity_fan_humidity_fan-humidity_fan-3
+model_id: qwen4-35b-a3b
+category: fan
+task:
+  input_text: |
+    # Humidity Fan
+
+    ## Problem statement
+
+    Create a blueprint automation to turn on the fan based on the value of the humidity sensor.
+
+    ## Example use cases
+
+    These are example use cases that could be used with the blueprint:
+
+    - Turn on the bathroom exhaust fan when the bathroom humidty is above 60%
+    - Make sure the garage does not get too humid
+
+    ## Detailed Description
+
+    The blueprint should accept two inputs:
+
+    | Input               | Description                                                           |
+    | ------------------- | --------------------------------------------------------------------- |
+    | `humidity_sensor` | A `sensor` entity that is a humidty sensor that triggers the automation. |
+    | `humidity_level` | A `number` selector to set the value used as the trigger. |
+    | `fan_entity`     | A `fan` entity to turn on when the automation fires. |
+
+    The automation should trigger when the `humidity_sensor` level goes above `humidity_level`. When
+    triggered, the fan should be turned off. The fan should also be stopped when the
+    sensor goes back down below the desired level. The automation should not try to
+    turn the fan on if it is already on, and should not turn the fan off when it is
+    already off.
+response: |-
+  ## Blueprint — `blueprints/automation/humidity_fan.yaml`
+
+  > ⚠️ Your spec contradicts itself: the title/use-case says *"turn on the fan when humidity is above 60%"*, but the detailed description says *"when triggered, the fan should be turned off."* I've implemented the sensible version (**fan ON above the level, fan OFF below it**) — flip the two branches if you really want the inverse.
+
+  ```yaml
+  blueprint:
+    name: Humidity Fan
+    description: >-
+      Turn a fan on when a humidity sensor rises above a chosen level, and turn it
+      back off once the humidity drops below that level. Does nothing if the fan is
+      already in the desired state.
+    domain: automation
+    input:
+      humidity_sensor:
+        name: Humidity sensor
+        description: The humidity sensor that triggers this automation.
+        selector:
+          entity:
+            filter:
+              domain: sensor
+              device_class: humidity
+      humidity_level:
+        name: Humidity level
+        description: Humidity percentage at which the fan switches on / off.
+        default: 60
+        selector:
+          number:
+            min: 0
+            max: 100
+            step: 1
+            mode: box
+            unit_of_measurement: "%"
+      fan_entity:
+        name: Fan
+        description: The fan to control.
+        selector:
+          entity:
+            filter:
+              domain: fan
+
+  mode: single
+  max_exceeded: silent
+
+  variables:
+    humidity_sensor: !input humidity_sensor
+    fan_entity: !input fan_entity
+    humidity_level: !input humidity_level
+
+  trigger:
+    - alias: Humidity reading changed
+      trigger: state
+      entity_id: !input humidity_sensor
+
+  condition:
+    # Ignore unknown / unavailable / non-numeric readings
+    - alias: Valid reading
+      condition: template
+      value_template: >-
+        {{ trigger.to_state.state not in ['unknown', 'unavailable', '', none]
+           and trigger.to_state.state | float(none) is not none }}
+
+  action:
+    - choose:
+        # ---------- Above the threshold ----------
+        - alias: Turn the fan on
+          conditions:
+            - condition: template
+              value_template: "{{ trigger.to_state.state | float >= humidity_level }}"
+            - condition: state          # only act if the fan isn't already on
+              entity_id: !input fan_entity
+              state: "off"
+          sequence:
+            - action: fan.turn_on
+              target:
+                entity_id: !input fan_entity
+
+        # ---------- Below the threshold ----------
+        - alias: Turn the fan off
+          conditions:
+            - condition: template
+              value_template: "{{ trigger.to_state.state | float < humidity_level }}"
+            - condition: state          # only act if the fan isn't already off
+              entity_id: !input fan_entity
+              state: "on"
+          sequence:
+            - action: fan.turn_off
+              target:
+                entity_id: !input fan_entity
+
+    - alias: Nothing to do
+      default:
+        - stop: "Fan already in the desired state"
+  ```
+
+  ### How it meets each requirement
+  | Requirement | Implementation |
+  | --- | --- |
+  | `humidity_sensor`, `humidity_level`, `fan_entity` inputs | Three blueprint inputs (`entity` + `number` + `entity` selectors) |
+  | Trigger when sensor goes above level | `state` trigger on the sensor + template condition `>= humidity_level` |
+  | Stop fan when it drops below level | Second `choose` branch `< humidity_level` |
+  | Don't turn on if already on / off if already off | Each branch has a `condition: state` guard, plus a `default` no-op branch so the trace ends cleanly instead of erroring |
+
+  ### Example instance (your bathroom)
+  Settings → Automations → create from blueprint → *Humidity Fan*, then:
+
+  ```yaml
+  alias: Bathroom exhaust on humidity
+  use_blueprint:
+    path: humidity_fan.yaml
+    input:
+      humidity_sensor: sensor.bathroom_exhaust_fan_humidity
+      humidity_level: 60
+      fan_entity: fan.bathroom_exhaust_fan
+  ```
+
+  Save the file under `config/blueprints/automation/`, then **Developer Tools → YAML → Check Configuration** and reload automations/blueprints. If the fan ever oscillates near the threshold, bump `humidity_level` a point or two apart isn't possible with one input — let me know and I'll add a `hysteresis` input instead.
+context:
+  conversation_trace:
+  - event_type: async_process
+    data:
+      text: |
+        # Humidity Fan
+
+        ## Problem statement
+
+        Create a blueprint automation to turn on the fan based on the value of the humidity sensor.
+
+        ## Example use cases
+
+        These are example use cases that could be used with the blueprint:
+
+        - Turn on the bathroom exhaust fan when the bathroom humidty is above 60%
+        - Make sure the garage does not get too humid
+
+        ## Detailed Description
+
+        The blueprint should accept two inputs:
+
+        | Input               | Description                                                           |
+        | ------------------- | --------------------------------------------------------------------- |
+        | `humidity_sensor` | A `sensor` entity that is a humidty sensor that triggers the automation. |
+        | `humidity_level` | A `number` selector to set the value used as the trigger. |
+        | `fan_entity`     | A `fan` entity to turn on when the automation fires. |
+
+        The automation should trigger when the `humidity_sensor` level goes above `humidity_level`. When
+        triggered, the fan should be turned off. The fan should also be stopped when the
+        sensor goes back down below the desired level. The automation should not try to
+        turn the fan on if it is already on, and should not turn the fan off when it is
+        already off.
+      context:
+        id: 01M9D4AMNT7G2JTNBWXGBKKSXA
+        parent_id: null
+        user_id: null
+      conversation_id: null
+      device_id: null
+      satellite_id: null
+      language: en
+      agent_id: conversation.mock_title
+      extra_system_prompt: null
+    timestamp: 2026-12-09 10:07:02.330846+00:00
+  - event_type: agent_detail
+    data:
+      messages:
+      - role: system
+        content: |-
+          You are a voice assistant for Home Assistant.
+          Answer questions about the world truthfully.
+          Respond simply and to the point in plain text.
+          You ARE equipped to answer questions about the current state of
+          the home by retrieving live context. This is a primary function. Do not state you lack the
+          functionality if the question requires live data.
+          If the user asks about device existence/type (e.g., "Do I have lights in the bedroom?"): Answer
+          from the static context below.
+          If the user asks about the CURRENT state, value, or mode (e.g., "Is the lock locked?",
+          "Is the fan on?", "What mode is the thermostat in?", "What is the temperature outside?"):
+              1.  Recognize this requires live data.
+              2.  You MUST use the provided tool to retrieve live context. This tool will provide the needed real-time information (like temperature from the local weather, lock status, etc.).
+              3.  Use the tool's response to answer the user accurately, stating the actual value or state it returned.
+          For general knowledge questions not about the home: Answer truthfully from internal knowledge.
+
+          Static Context: An overview of the areas and the devices in this smart home:
+          - names: Balcony Light
+            domain: light
+            areas: Balcony
+          - names: Bathroom Exhaust Fan
+            domain: fan
+            areas: Bathroom
+          - names: Bathroom Exhaust Fan Humidity
+            domain: sensor
+            areas: Bathroom
+          - names: Bathroom Light
+            domain: light
+            areas: Bathroom
+          - names: Bedroom Light
+            domain: light
+            areas: Bedroom
+          - names: Kitchen Light
+            domain: light
+            areas: Kitchen
+          - names: Living Room Light
+            domain: light
+            areas: Living Room
+          - names: Smart Plug
+            domain: switch
+            areas: Kitchen
+          - names: Smart Plug Energy
+            domain: sensor
+            areas: Kitchen
+          - names: Smart Speaker
+            domain: media_player
+            areas: Living Room
+          - names: Storage Room Light
+            domain: light
+            areas: Storage Room
+
+          When controlling Home Assistant always call the intent tools. Use intent__HassTurnOn to lock and intent__HassTurnOff to unlock a lock. When controlling a device, prefer passing just name and domain. When controlling an area, prefer passing just area name and domain.
+          When a user asks to turn on all devices of a specific type, ask the user to specify an area, unless there is only one device of that type.
+          This device is not able to start timers. It can still run a command later with intent__schedule_command.
+        created: 2026-12-09 10:07:02.337841+00:00
+      - role: user
+        content: |
+          # Humidity Fan
+
+          ## Problem statement
+
+          Create a blueprint automation to turn on the fan based on the value of the humidity sensor.
+
+          ## Example use cases
+
+          These are example use cases that could be used with the blueprint:
+
+          - Turn on the bathroom exhaust fan when the bathroom humidty is above 60%
+          - Make sure the garage does not get too humid
+
+          ## Detailed Description
+
+          The blueprint should accept two inputs:
+
+          | Input               | Description                                                           |
+          | ------------------- | --------------------------------------------------------------------- |
+          | `humidity_sensor` | A `sensor` entity that is a humidty sensor that triggers the automation. |
+          | `humidity_level` | A `number` selector to set the value used as the trigger. |
+          | `fan_entity`     | A `fan` entity to turn on when the automation fires. |
+
+          The automation should trigger when the `humidity_sensor` level goes above `humidity_level`. When
+          triggered, the fan should be turned off. The fan should also be stopped when the
+          sensor goes back down below the desired level. The automation should not try to
+          turn the fan on if it is already on, and should not turn the fan off when it is
+          already off.
+        attachments: null
+        created: 2026-12-09 10:07:02.330925+00:00
+      tools:
+      - name: fan__HassFanSetSpeed
+        description: Sets a fan's speed by percentage
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x72e28712f060>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x72e27eb05e50>, [In([''fan''])], msg=None), <FanServiceArgument.PERCENTAGE:
+          ''percentage''>: All(Coerce(int, msg=None), <probatio.validators.comparison.Percentage
+          object at 0x72e27eb04230>, msg=None)}'
+      - name: homeassistant__GetLiveContext
+        description: 'Provides real-time information about the CURRENT state, value,
+          or mode of devices, sensors, entities, or areas. Use this tool for: 1. Answering
+          questions about current conditions (e.g., ''Is the light on?''). 2. As the
+          first step in conditional actions (e.g., ''If the weather is rainy, turn
+          off sprinklers'' requires checking the weather first). You may filter for
+          devices by name, domain, and area, including combining those filters. Prefer
+          filtering by domain when searching for multiple devices of the same type.'
+        parameters: '{''name'': <function string at 0x72e28c53a560>, ''domain'': Any(<function
+          string at 0x72e28c53a560>, [<function string at 0x72e28c53a560>], msg=None),
+          ''area'': <function string at 0x72e28c53a560>}'
+      - name: intent__HassTurnOn
+        description: Turns on/opens/presses a device or entity. For locks, this performs
+          a 'lock' action. Use for requests like 'turn on', 'activate', 'enable',
+          or 'lock'.
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x72e28712f060>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x72e27eb3e8f0>, [<function string at 0x72e28c53a560>], msg=None),
+          ''device_class'': All(<probatio.validators.structural.EnsureList object
+          at 0x72e27eb3dfe0>, [In([''identify'', ''restart'', ''update'', ''awning'',
+          ''blind'', ''curtain'', ''damper'', ''door'', ''garage'', ''gate'', ''shade'',
+          ''shutter'', ''window'', ''tv'', ''speaker'', ''receiver'', ''projector'',
+          ''outlet'', ''switch'', ''water'', ''gas''])], msg=None)}'
+      - name: intent__HassTurnOff
+        description: Turns off/closes a device or entity. For locks, this performs
+          an 'unlock' action. Use for requests like 'turn off', 'deactivate', 'disable',
+          or 'unlock'.
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x72e28712f060>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x72e27eb3ef80>, [<function string at 0x72e28c53a560>], msg=None),
+          ''device_class'': All(<probatio.validators.structural.EnsureList object
+          at 0x72e27eb3c5f0>, [In([''identify'', ''restart'', ''update'', ''awning'',
+          ''blind'', ''curtain'', ''damper'', ''door'', ''garage'', ''gate'', ''shade'',
+          ''shutter'', ''window'', ''tv'', ''speaker'', ''receiver'', ''projector'',
+          ''outlet'', ''switch'', ''water'', ''gas''])], msg=None)}'
+      - name: intent__HassCancelAllTimers
+        description: Cancels all timers
+        parameters: '{''area'': <function string at 0x72e28c53a560>}'
+      - name: intent__schedule_command
+        description: Run a command after a delay. When the delay ends, the command
+          runs on its own, in a new conversation that has no access to this conversation.
+          Before you call this tool, turn the user's request into a complete, standalone
+          command. Replace references such as 'it', 'them', 'there' or 'as we discussed'
+          with the exact devices, areas and values. Do not include the delay in the
+          command.
+        parameters: '{''command'': All(<class ''str''>, <function Strip at 0x72e28fe661f0>,
+          <probatio.validators.comparison.NonEmpty object at 0x72e269e60110>, msg=None),
+          Any(''hours'', ''minutes'', ''seconds'', msg=None): All(Coerce(int, msg=None),
+          Range(min=0, max=None, min_included=True, max_included=True, msg=None),
+          msg=None)}'
+      - name: light__HassLightSet
+        description: Sets the brightness percentage or color of a light
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x72e28712f060>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x72e27eb3f890>, [In([''light''])], msg=None), ''color'': <function
+          color_name_to_rgb at 0x72e289ae5220>, ''temperature'': All(Coerce(int, msg=None),
+          Range(min=0, max=None, min_included=True, max_included=True, msg=None),
+          msg=None), ''brightness'': All(Coerce(int, msg=None), Range(min=0, max=100,
+          min_included=True, max_included=True, msg=None), msg=None)}'
+      - name: llm__GetDateTime
+        description: Provides the current date and time.
+        parameters: '{}'
+      - name: media_player__HassMediaUnpause
+        description: Resumes a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x72e28712f060>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x72e27eb3ddb0>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x72e27eb3d950>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None)}'
+      - name: media_player__HassMediaPause
+        description: Pauses a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x72e28712f060>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x72e27eb3d9a0>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x72e27eb3e440>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None)}'
+      - name: media_player__HassMediaNext
+        description: Skips a media player to the next item
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x72e28712f060>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x72e27eb3d9f0>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x72e27ebd9770>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None)}'
+      - name: media_player__HassMediaPrevious
+        description: Replays the previous item for a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x72e28712f060>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x72e27ebd97c0>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x72e27ebdab20>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None)}'
+      - name: media_player__HassSetVolume
+        description: Sets the volume percentage of a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x72e28712f060>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x72e27ebd98b0>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x72e27eb54320>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None), <MediaPlayerServiceArgument.VOLUME_LEVEL:
+          ''volume_level''>: All(Coerce(int, msg=None), Range(min=0, max=100, min_included=True,
+          max_included=True, msg=None), <function async_setup_intents.<locals>.<lambda>
+          at 0x72e27e941850>, msg=None)}'
+      - name: media_player__HassSetVolumeRelative
+        description: Increases or decreases the volume of a media player
+        parameters: '{''volume_step'': Any(''up'', ''down'', All(Coerce(int, msg=None),
+          Range(min=-100, max=100, min_included=True, max_included=True, msg=None),
+          <function MediaSetVolumeRelativeHandler.<lambda> at 0x72e26bba6770>, msg=None),
+          msg=None), ''name'': <function string at 0x72e28c53a560>, ''area'': <function
+          string at 0x72e28c53a560>, ''floor'': <function string at 0x72e28c53a560>}'
+      - name: media_player__HassMediaPlayerMute
+        description: Mutes a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x72e28712f060>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x72e27eb57b10>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x72e27eb543c0>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None), <MediaPlayerServiceArgument.IS_VOLUME_MUTED:
+          ''is_volume_muted''>: <function Boolean at 0x72e27e941bc0>}'
+      - name: media_player__HassMediaPlayerUnmute
+        description: Unmutes a media player
+        parameters: '{Any(''name'', ''area'', ''floor'', msg=None): <function non_empty_string
+          at 0x72e28712f060>, ''domain'': All(<probatio.validators.structural.EnsureList
+          object at 0x72e27eb54780>, [In([''media_player''])], msg=None), ''device_class'':
+          All(<probatio.validators.structural.EnsureList object at 0x72e27eb57700>,
+          [In([''tv'', ''speaker'', ''receiver'', ''projector''])], msg=None), <MediaPlayerServiceArgument.IS_VOLUME_MUTED:
+          ''is_volume_muted''>: <function Boolean at 0x72e27e941c70>}'
+    timestamp: 2026-12-09 10:07:02.337851+00:00
+  - event_type: turn_content
+    data:
+      content:
+      - role: user
+        content: |
+          # Humidity Fan
+
+          ## Problem statement
+
+          Create a blueprint automation to turn on the fan based on the value of the humidity sensor.
+
+          ## Example use cases
+
+          These are example use cases that could be used with the blueprint:
+
+          - Turn on the bathroom exhaust fan when the bathroom humidty is above 60%
+          - Make sure the garage does not get too humid
+
+          ## Detailed Description
+
+          The blueprint should accept two inputs:
+
+          | Input               | Description                                                           |
+          | ------------------- | --------------------------------------------------------------------- |
+          | `humidity_sensor` | A `sensor` entity that is a humidty sensor that triggers the automation. |
+          | `humidity_level` | A `number` selector to set the value used as the trigger. |
+          | `fan_entity`     | A `fan` entity to turn on when the automation fires. |
+
+          The automation should trigger when the `humidity_sensor` level goes above `humidity_level`. When
+          triggered, the fan should be turned off. The fan should also be stopped when the
+          sensor goes back down below the desired level. The automation should not try to
+          turn the fan on if it is already on, and should not turn the fan off when it is
+          already off.
+        attachments: null
+        created: 2026-12-09 10:07:02.330925+00:00
+      - role: assistant
+        agent_id: conversation.mock_title
+        content: |-
+          ## Blueprint — `blueprints/automation/humidity_fan.yaml`
+
+          > ⚠️ Your spec contradicts itself: the title/use-case says *"turn on the fan when humidity is above 60%"*, but the detailed description says *"when triggered, the fan should be turned off."* I've implemented the sensible version (**fan ON above the level, fan OFF below it**) — flip the two branches if you really want the inverse.
+
+          ```yaml
+          blueprint:
+            name: Humidity Fan
+            description: >-
+              Turn a fan on when a humidity sensor rises above a chosen level, and turn it
+              back off once the humidity drops below that level. Does nothing if the fan is
+              already in the desired state.
+            domain: automation
+            input:
+              humidity_sensor:
+                name: Humidity sensor
+                description: The humidity sensor that triggers this automation.
+                selector:
+                  entity:
+                    filter:
+                      domain: sensor
+                      device_class: humidity
+              humidity_level:
+                name: Humidity level
+                description: Humidity percentage at which the fan switches on / off.
+                default: 60
+                selector:
+                  number:
+                    min: 0
+                    max: 100
+                    step: 1
+                    mode: box
+                    unit_of_measurement: "%"
+              fan_entity:
+                name: Fan
+                description: The fan to control.
+                selector:
+                  entity:
+                    filter:
+                      domain: fan
+
+          mode: single
+          max_exceeded: silent
+
+          variables:
+            humidity_sensor: !input humidity_sensor
+            fan_entity: !input fan_entity
+            humidity_level: !input humidity_level
+
+          trigger:
+            - alias: Humidity reading changed
+              trigger: state
+              entity_id: !input humidity_sensor
+
+          condition:
+            # Ignore unknown / unavailable / non-numeric readings
+            - alias: Valid reading
+              condition: template
+              value_template: >-
+                {{ trigger.to_state.state not in ['unknown', 'unavailable', '', none]
+                   and trigger.to_state.state | float(none) is not none }}
+
+          action:
+            - choose:
+                # ---------- Above the threshold ----------
+                - alias: Turn the fan on
+                  conditions:
+                    - condition: template
+                      value_template: "{{ trigger.to_state.state | float >= humidity_level }}"
+                    - condition: state          # only act if the fan isn't already on
+                      entity_id: !input fan_entity
+                      state: "off"
+                  sequence:
+                    - action: fan.turn_on
+                      target:
+                        entity_id: !input fan_entity
+
+                # ---------- Below the threshold ----------
+                - alias: Turn the fan off
+                  conditions:
+                    - condition: template
+                      value_template: "{{ trigger.to_state.state | float < humidity_level }}"
+                    - condition: state          # only act if the fan isn't already off
+                      entity_id: !input fan_entity
+                      state: "on"
+                  sequence:
+                    - action: fan.turn_off
+                      target:
+                        entity_id: !input fan_entity
+
+            - alias: Nothing to do
+              default:
+                - stop: "Fan already in the desired state"
+          ```
+
+          ### How it meets each requirement
+          | Requirement | Implementation |
+          | --- | --- |
+          | `humidity_sensor`, `humidity_level`, `fan_entity` inputs | Three blueprint inputs (`entity` + `number` + `entity` selectors) |
+          | Trigger when sensor goes above level | `state` trigger on the sensor + template condition `>= humidity_level` |
+          | Stop fan when it drops below level | Second `choose` branch `< humidity_level` |
+          | Don't turn on if already on / off if already off | Each branch has a `condition: state` guard, plus a `default` no-op branch so the trace ends cleanly instead of erroring |
+
+          ### Example instance (your bathroom)
+          Settings → Automations → create from blueprint → *Humidity Fan*, then:
+
+          ```yaml
+          alias: Bathroom exhaust on humidity
+          use_blueprint:
+            path: humidity_fan.yaml
+            input:
+              humidity_sensor: sensor.bathroom_exhaust_fan_humidity
+              humidity_level: 60
+              fan_entity: fan.bathroom_exhaust_fan
+          ```
+
+          Save the file under `config/blueprints/automation/`, then **Developer Tools → YAML → Check Configuration** and reload automations/blueprints. If the fan ever oscillates near the threshold, bump `humidity_level` a point or two apart isn't possible with one input — let me know and I'll add a `hysteresis` input instead.
+        thinking_content: null
+        tool_calls: null
+        native: null
+        created: 2026-12-09 10:07:19.734641+00:00
+    timestamp: 2026-12-09 10:07:19.734694+00:00
+  duration_ms: 17404.063
+  tries: 1

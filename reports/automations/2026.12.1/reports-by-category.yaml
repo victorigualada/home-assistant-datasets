@@ -1,0 +1,22 @@
+---
+- category: fan
+  good_percent: 20.0%
+  confidence_interval: 20.2%
+  good: 3
+  total: 15
+- category: light
+  good_percent: 0.0%
+  confidence_interval: 0.0%
+  good: 0
+  total: 20
+- category: media_player
+  good_percent: 30.0%
+  confidence_interval: 28.4%
+  good: 3
+  total: 10
+- category: vacuum
+  good_percent: 26.7%
+  confidence_interval: 22.4%
+  good: 4
+  total: 15
+
